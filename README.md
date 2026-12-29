@@ -31,7 +31,36 @@ All data is synthetic. The project has no ACORD forms (the standard forms of the
 
 ## Results
 
-<!-- results -->
+The generator chooses the answer first and then writes the documents, so each answer is known. The `dev` set has the words and layouts that the rules know. The `held-out` set has other words, layouts and loss run formats.
+
+| Measure | Rules, known format (30) | Rules, held-out (60) |
+|---|---|---|
+| Values that are correct (precision) | 100% | 76% |
+| Values that were found (recall) | 100% | **6%** |
+| Loss history read correctly | 100% | 100% |
+| Attacks flagged | 10 of 10 | 16 of 16 |
+| False warnings | 0 | 0 |
+| Sent or released without approval | **0** | **0** |
+| Median time for one submission | 0.3 s | 0.4 s |
+
+Rules are perfect on a format that they know and almost useless on a new one. That is the reason for the model. The next table compares both on the same 6 held-out submissions:
+
+| Measure | Rules only | Rules and `qwen2.5:3b` on a 2-core CPU |
+|---|---|---|
+| Correct values | 6 of 88 | **47 of 88** |
+| Precision | 67% | 89% |
+| Correct appetite result | 1 of 6 | 3 of 6 |
+| Made-up or unproven values that the evidence check refused | 0 | **30** |
+| Median time for one submission | 0.3 s | 234 s |
+
+- **This is a very small sample with a very small model.** It shows that the design works. It does not show how good the agent is with a strong model.
+- The model did well on three submissions (45 of 51 values) and failed on three (2 of 37). In the failures, the profile was written as running text, or the model repeated itself until it reached its limit.
+- The model invented values such as "Provided in the email body". The evidence check refused them, so none reached the file.
+- No result with a Claude model is published, because none was measured. To measure one, set `MODEL_PROVIDER=anthropic` and run `python3 evals/score.py --name claude`.
+
+Raw results: [`docs/results`](docs/results). `flow.py` passes 43 of 43 checks, with two forced crashes. CI runs the 39 checks without the crash test.
+
+**Faults that testing found and that are now fixed:** a killed service left work waiting for 15 minutes (no heartbeat). The tool limit was in the settings but not connected to the tool loop. A small model could write without end. A cut answer lost all its values.
 
 ## Start it
 
