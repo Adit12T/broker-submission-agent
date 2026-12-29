@@ -1,7 +1,7 @@
 # The local stack. Run scripts/init-secrets.sh first. All ports listen on this computer only.
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment: {POSTGRES_DB: submissions, POSTGRES_USER: submissions, POSTGRES_PASSWORD: "${DB_PASSWORD:?run scripts/init-secrets.sh}"}
     volumes: [db:/var/lib/postgresql/data]
     healthcheck: {test: [CMD-SHELL, pg_isready -U submissions], interval: 3s, retries: 20}
