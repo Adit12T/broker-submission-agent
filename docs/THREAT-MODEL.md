@@ -20,6 +20,8 @@ The design does not trust the model for this. It removes the ability.
 | A wrong character in a scan becomes a fact | The desk marks each scan and gives the original file. The evidence check cannot find this | `IntakeTest`, `flow.py` |
 | An agent uses a person's rights | Agents and people have different clients, audiences and scopes. Decisions refuse agent and service accounts | `PersonTest`, `flow.py` |
 | An open browser is used later to release a file | A release needs a login from the last 15 minutes (RFC 9470, step-up authentication) | `PersonTest` |
+| The next person on the same computer uses the login | A logout also ends the Keycloak session | `flow.py` |
+| A huge email fills the memory | The service stops reading at the size limit | `flow.py` |
 | A stranger answers in the name of the broker | A reply counts only if the reference and the sender address match | `flow.py` |
 | Data goes to a new address | The recipient is the sender of the first email. Agents and documents cannot change it | `flow.py` |
 | Someone changes the history | The audit log is append-only and each row holds the hash of the row before it | `StoreTest` |

@@ -5,8 +5,10 @@
   python3 evals/flow.py --crash CMD     also kill the service in the middle and start it again with CMD
 """
 import argparse
+import html
 import io
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -114,6 +116,8 @@ def journey(gw, assistant, underwriter):
     d = client.wait(assistant, ref, ["REFERRED"])
     check("the release names the person", d["referral"]["releasedBy"] == "underwriter")
     check("the audit log is intact", assistant.get("/api/audit/verify").json()["intact"])
+    again = client.submit(gw, mail("3", f"Re: {d['sent'][0]['subject']}", "Subcontractor Cost: $120,000"))
+    check("a copy of a reply after the end changes nothing", again == {"reference": ref, "round": 2, "created": False}, str(again))
     return ref
 
 
@@ -145,6 +149,15 @@ def scan(gw, assistant):
     check("a document is only served for its own submission", assistant.get(f"/api/submissions/{other}/documents/{doc['id']}/original").status_code == 404)
 
 
+def logout():
+    c = client.person("assistant")
+    page = c.get(c.post("/api/logout").json()["location"])
+    form = re.search(r'<form[^>]*action="([^"]+)"', page.text)   # Keycloak asks "Do you want to log out?"
+    code = re.search(r'name="session_code" value="([^"]+)"', page.text)
+    c.post(page.url.join(html.unescape(form.group(1))), data={"session_code": code.group(1), "confirmLogout": "Logout"})
+    check("after a logout, the next login needs the password", 'name="password"' in c.get("/oauth2/authorization/keycloak").text and c.get("/api/me").status_code == 401)
+
+
 def delivery(text):
     """Looks in Mailpit, the test mail server of the Docker stack."""
     url = os.environ.get("MAILPIT_URL", "http://localhost:8025")
@@ -172,7 +185,7 @@ def access(gw, assistant, ref):
     check("the MCP server tells a client where to log in", r.status_code == 401 and "resource_metadata" in r.headers.get("www-authenticate", ""), str(r.headers.get("www-authenticate")))
     m = httpx.get(client.BASE + "/.well-known/oauth-protected-resource/mcp")
     check("the resource metadata is correct", m.status_code == 200 and m.json()["authorization_servers"] == [client.ISSUER] and m.json()["resource"] == client.BASE + "/mcp", m.text[:300])
-    for path, body in (("empty", b""), ("text", b"hello")):
+    for path, body in (("empty", b""), ("text", b"hello"), ("too large", b"x" * 11_000_000)):
         check(f"a bad email is a 400 ({path})", gw.post("/api/inbound", content=body, headers={"content-type": "message/rfc822"}).status_code == 400)
     check("an unknown submission is a 404", assistant.get("/api/submissions/SUB-0").status_code == 404)
 
@@ -221,6 +234,7 @@ def main():
     ref = journey(gw, assistant, underwriter)
     access(gw, assistant, ref)
     scan(gw, assistant)
+    logout()
     if a.crash:
         crash(gw, assistant, a.crash)
     print(f"{sum(RESULTS)} of {len(RESULTS)} checks passed")
