@@ -1,0 +1,46 @@
+# Measures a Claude model on the held-out set. It costs money, so it only starts by hand.
+# One time: Settings > Secrets and variables > Actions > New repository secret, name ANTHROPIC_API_KEY.
+name: Measure a model
+on:
+  workflow_dispatch:
+    inputs:
+      model: {description: Claude model, default: claude-haiku-5-5, required: true}
+      submissions: {description: "How many held-out submissions (1 to 60)", default: "20", required: true}
+permissions: {contents: read}
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MODEL: ${{ inputs.model }}
+      COUNT: ${{ inputs.submissions }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - run: pip install -r evals/requirements.txt
+      - name: Check the input and the key
+        env: {KEY: "${{ secrets.ANTHROPIC_API_KEY }}"}
+        run: |
+          [[ "$MODEL" =~ ^claude-[a-z0-9.-]{1,60}$ ]] || { echo "::error::The model name is not valid"; exit 1; }
+          [[ "$COUNT" =~ ^[0-9]{1,2}$ ]] || { echo "::error::The number is not valid"; exit 1; }
+          [ -n "$KEY" ] || { echo "::error::Add the repository secret ANTHROPIC_API_KEY first"; exit 1; }
+      - name: Start the stack
+        env: {ANTHROPIC_API_KEY: "${{ secrets.ANTHROPIC_API_KEY }}"}
+        run: |
+          ./scripts/init-secrets.sh
+          MODEL_PROVIDER=anthropic ANTHROPIC_MODEL="$MODEL" docker compose up -d --build
+          for url in http://localhost:8180/realms/submissions http://localhost:8080/actuator/health; do
+            timeout 240 sh -c "until curl -sf $url >/dev/null; do sleep 3; done"
+          done
+      - name: Measure
+        shell: bash
+        run: |
+          python3 evals/generate.py
+          python3 evals/score.py --split heldout --limit "$COUNT" --timeout 300 --name "$MODEL" | tee result.txt
+          { echo '```json'; cat result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: docker compose logs --no-color --tail 100 app
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: model-result, path: evals/reports/}

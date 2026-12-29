@@ -7,6 +7,7 @@ COPY src src
 RUN mvn -q -B -DskipTests package
 
 FROM eclipse-temurin:21-jre
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 app
 WORKDIR /app
 COPY --from=build /src/target/broker-submission-agent.jar app.jar

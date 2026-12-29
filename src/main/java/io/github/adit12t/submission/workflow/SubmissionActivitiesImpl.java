@@ -10,6 +10,7 @@ import io.github.adit12t.submission.rules.Analyzer;
 import io.github.adit12t.submission.rules.Checklist;
 import io.github.adit12t.submission.rules.LossRuns;
 import io.github.adit12t.submission.store.SubmissionStore;
+import io.github.adit12t.submission.web.OutboundMail;
 import io.github.adit12t.submission.workflow.SubmissionWorkflow.DraftRef;
 import io.temporal.activity.Activity;
 import io.temporal.spring.boot.ActivityImpl;
@@ -17,10 +18,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -38,29 +37,26 @@ public class SubmissionActivitiesImpl implements SubmissionActivities {
     private final SubAgents agents;
     private final Analyzer analyzer;
     private final Checklist checklist;
+    private final OutboundMail mail;
 
-    public SubmissionActivitiesImpl(SubmissionStore store, EmailParser emails, DocumentReader reader, SubAgents agents, Analyzer analyzer, Checklist checklist) {
+    public SubmissionActivitiesImpl(SubmissionStore store, EmailParser emails, DocumentReader reader, SubAgents agents, Analyzer analyzer, Checklist checklist, OutboundMail mail) {
         this.store = store;
         this.emails = emails;
         this.reader = reader;
         this.agents = agents;
         this.analyzer = analyzer;
         this.checklist = checklist;
+        this.mail = mail;
     }
 
     @Override
     public List<UUID> readDocuments(UUID submission, int round) { return alive(() -> doReadDocuments(submission, round)); }
 
     private List<UUID> doReadDocuments(UUID submission, int round) {
-        InboundEmail mail = emails.parse(store.raw(submission, round));
+        InboundEmail email = emails.parse(store.raw(submission, round));
         List<Doc> docs = new ArrayList<>();
-        docs.add(reader.readBody(submission, round, mail));
-        Set<String> names = new HashSet<>();
-        for (InboundEmail.Attachment a : mail.attachments()) {
-            String name = a.name();
-            for (int n = 2; !names.add(name); n++) name = n + "-" + a.name();   // two attachments can have the same name
-            docs.add(reader.read(submission, round, name, a.content()));
-        }
+        docs.add(reader.readBody(submission, round, email));
+        for (InboundEmail.Attachment a : email.namedAttachments()) docs.add(reader.read(submission, round, a.name(), a.content()));
         store.saveDocuments(submission, round, docs);
         return docs.stream().filter(d -> d.kind() != DocKind.UNREADABLE).map(Doc::id).toList();
     }
@@ -129,7 +125,10 @@ public class SubmissionActivitiesImpl implements SubmissionActivities {
     public void recordDecision(SubmissionWorkflow.Decision d) { store.decide(d.draftId(), d.sha256(), d.approve(), d.actor(), d.reason()); }
 
     @Override
-    public void sendEmail(UUID draft) { store.send(draft); }
+    public void sendEmail(UUID draft) {
+        store.send(draft);
+        mail.deliver(draft);
+    }
 
     @Override
     public void releaseFile(UUID draft) { store.refer(draft); }

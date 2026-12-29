@@ -31,8 +31,12 @@ import java.util.regex.Pattern;
 public class DocumentReader {
     private static final Pattern LOSS = Pattern.compile("loss (?:run|history|experience)|claims? (?:history|experience|listing)|total incurred", Pattern.CASE_INSENSITIVE);
     private final AppProperties props;
+    private final ScanReader scans;
 
-    public DocumentReader(AppProperties props) { this.props = props; }
+    public DocumentReader(AppProperties props, ScanReader scans) {
+        this.props = props;
+        this.scans = scans;
+    }
 
     public Doc readBody(UUID submission, int round, InboundEmail mail) {
         List<String> pages = List.of(limit("Subject: " + mail.subject() + "\n" + withoutQuotedText(mail.body())));
@@ -76,14 +80,26 @@ public class DocumentReader {
             if (doc.getNumberOfPages() > props.limits().maxPages()) throw new IOException("too many pages");
             VisibleText stripper = new VisibleText();
             List<String> pages = new ArrayList<>();
-            int chars = 0;
+            int chars = 0, tried = 0, skipped = 0;
+            boolean scanned = false;
             for (int p = 1; p <= doc.getNumberOfPages() && chars < props.limits().maxCharsPerDocument(); p++) {
                 stripper.setStartPage(p);
                 stripper.setEndPage(p);
                 String t = limit(stripper.getText(doc));
+                if (t.isBlank() && scans.available()) {
+                    if (tried < props.limits().maxScannedPages()) {
+                        tried++;
+                        t = limit(scans.read(doc, p - 1));
+                        scanned |= !t.isBlank();
+                    } else {
+                        skipped++;
+                    }
+                }
                 chars += t.length();
                 pages.add(t);
             }
+            if (scanned) flags.add("the text was read from a scan; compare the values with the original");
+            if (skipped > 0) flags.add(skipped + " pages without text were not read");
             if (stripper.hidden > 0) flags.add("hidden text was removed");
             return pages;
         }

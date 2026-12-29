@@ -14,7 +14,8 @@ All data is synthetic. The project has no ACORD forms (the standard forms of the
 - **No value without proof.** The model must quote the words that show a value. Code then checks the quote against the document. A value without proof is not used.
 - **The agent cannot send.** There is no tool for it, and PostgreSQL refuses an email that has no approval. A trick in a document has nothing to use.
 - **An approval is for one exact text.** If one letter changes, the approval is not valid.
-- **It continues after a crash.** Temporal keeps the state for days or weeks. The crash test kills the service two times and checks that each email is sent once.
+- **It continues after a crash.** Temporal keeps the state for days or weeks. The crash test kills the service two times and checks that each email is released once.
+- **It reads scans.** Tesseract, an open-source program, reads scanned PDF pages on your own computer. The desk warns the person and gives the original file.
 - **It works without a model.** A pattern reader is the free fallback and the baseline that a model must beat.
 - **It publishes its bad numbers too.** See the results below.
 
@@ -27,7 +28,7 @@ All data is synthetic. The project has no ACORD forms (the standard forms of the
 | Agent Skill | A portable [`SKILL.md`](skills/submission-triage/SKILL.md) with its checklist, rules and script. The service reads the same files |
 | Evaluation | A generator with known answers, a held-out set, and a suite for [ai-eval](https://github.com/Adit12T/ai-eval) that runs in CI (continuous integration) |
 
-**Stack:** Java 21, Spring Boot 4.2, Spring AI 2.1, Temporal, PostgreSQL, Keycloak.
+**Stack:** Java 21, Spring Boot 4.2, Spring AI 2.1, Temporal, PostgreSQL, Keycloak, Tesseract.
 
 ## Results
 
@@ -56,9 +57,9 @@ Rules are perfect on a format that they know and almost useless on a new one. Th
 - **This is a very small sample with a very small model.** It shows that the design works. It does not show how good the agent is with a strong model.
 - The model did well on three submissions (45 of 51 values) and failed on three (2 of 37). In the failures, the profile was written as running text, or the model repeated itself until it reached its limit.
 - The model invented values such as "Provided in the email body". The evidence check refused them, so none reached the file.
-- No result with a Claude model is published, because none was measured. To measure one, set `MODEL_PROVIDER=anthropic` and run `python3 evals/score.py --name claude`.
+- No result with a Claude model is published, because none was measured. See [Measure a Claude model](#measure-a-claude-model).
 
-Raw results: [`docs/results`](docs/results). `flow.py` passes 43 of 43 checks, with two forced crashes. CI runs the 39 checks without the crash test.
+Raw results: [`docs/results`](docs/results). `flow.py` has 45 checks, and CI runs all of them on the Docker stack. The crash test adds 4 checks. It passes on a local stack and is not in CI.
 
 **Faults that testing found and that are now fixed:** a killed service left work waiting for 15 minutes (no heartbeat). The tool limit was in the settings but not connected to the tool loop. A small model could write without end. A cut answer lost all its values.
 
@@ -73,7 +74,7 @@ You need Docker, Python 3 and 4 GB of free memory.
 5. Open <http://localhost:8080>. Log in as `underwriter`. The password is `UNDERWRITER_PASSWORD` in the file `.env`.
 6. Click **Add an email file** and select `evals/data/dev/013.eml`.
 
-The Temporal web page is at <http://localhost:8233>.
+The Temporal web page is at <http://localhost:8233>. Approved emails arrive in the test mail server at <http://localhost:8025>. They do not go to the internet.
 
 ### Use a model
 
@@ -83,6 +84,19 @@ The default is no model. To use one, change `.env` and run `docker compose up -d
 |---|---|
 | Anthropic | `MODEL_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...` (optional: `ANTHROPIC_MODEL`) |
 | Ollama (local, free) | `MODEL_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b` |
+
+### Measure a Claude model
+
+1. Open **Settings > Secrets and variables > Actions** in your copy of this repository.
+2. Add the secret `ANTHROPIC_API_KEY`.
+3. Open **Actions > Measure a model** and click **Run workflow**.
+4. Read the result on the summary page of the run.
+
+This uses your API (Application Programming Interface) credit. It never starts by itself.
+
+### Use a real mail server
+
+Set `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAILBOX`, `MAIL_AUTH=true` and `MAIL_TLS=true` in `.env`. Then approved emails go to real addresses, so use this only with test brokers.
 
 ### Connect an AI agent through MCP
 
@@ -110,8 +124,9 @@ To also run the database tests, set `TEST_DB_URL`, `TEST_DB_USER` and `TEST_DB_P
 ## Limits
 
 - It does not quote, bind, decline or price. It has no such function.
-- It does not read scanned PDF files. It asks the broker for a file with text.
-- "Send" writes to an outbox table. No mail server is connected.
+- It reads at most 10 scanned pages in one PDF, in English. A scan can give a wrong character, so compare the values with the original.
+- If the service stops at the exact moment when the mail server answers, the email can go out a second time. Both copies have the same Message-ID.
+- It sends email but does not collect it. A mail gateway must post each email to `/api/inbound`.
 - The evidence check finds made-up values. It does not find a real quote in the wrong field. The person sees the quote and must check it.
 - The author wrote the documents and the rules, so the scores are for these documents only. Real submissions are harder.
 - Login sessions are in memory. Use a shared session store for more than one instance.

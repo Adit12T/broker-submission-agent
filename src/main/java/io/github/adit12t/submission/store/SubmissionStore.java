@@ -32,7 +32,7 @@ public class SubmissionStore {
                       LocalDate effectiveDate, String possibleDuplicateOf, Instant createdAt, Instant updatedAt) {}
     public record Inbound(String messageId, UUID submissionId, String reference, int round, boolean created) {}
     public record Step(String agent, String model, int inputTokens, int outputTokens, long durationMs, String outcome, Instant at) {}
-    public record Sent(String recipient, String subject, String body, Instant at) {}
+    public record Sent(String recipient, String subject, String body, Instant at, Instant deliveredAt, String problem) {}
     public record Referral(String releasedBy, Instant at) {}
 
     // ---- inbound email ----------------------------------------------------------------------------
@@ -194,7 +194,7 @@ public class SubmissionStore {
     public void send(UUID draftId) {
         int n = db.sql("insert into outbox(draft_id, submission_id, recipient, subject, body) select id, submission_id, recipient, subject, body from draft where id = :i on conflict do nothing")
                 .param("i", draftId).update();
-        if (n == 1) { Draft d = draft(draftId); audit.append(d.submissionId(), "workflow", "EMAIL_SENT", "v" + d.version() + " to " + d.recipient()); }
+        if (n == 1) { Draft d = draft(draftId); audit.append(d.submissionId(), "workflow", "EMAIL_RELEASED", "v" + d.version() + " to " + d.recipient()); }
     }
 
     @Transactional
@@ -206,7 +206,18 @@ public class SubmissionStore {
 
     public List<Sent> sent(UUID submission) {
         return db.sql("select * from outbox where submission_id = :s order by sent_at").param("s", submission)
-                .query((rs, i) -> new Sent(rs.getString("recipient"), rs.getString("subject"), rs.getString("body"), at(rs, "sent_at"))).list();
+                .query((rs, i) -> sent(rs)).list();
+    }
+
+    /** The email of an approved draft, unless the mail server already took it or refused it. */
+    public Optional<Sent> undelivered(UUID draftId) {
+        return db.sql("select * from outbox where draft_id = :i and delivered_at is null").param("i", draftId).query((rs, i) -> sent(rs)).optional();
+    }
+
+    @Transactional
+    public void delivered(UUID draftId, String problem) {
+        db.sql("update outbox set delivered_at = case when cast(:p as text) is null then now() end, delivery_error = :p where draft_id = :i").param("p", problem).param("i", draftId).update();
+        if (problem == null) audit.append(draft(draftId).submissionId(), "workflow", "EMAIL_DELIVERED", "to the mail server");
     }
 
     public Optional<Referral> referral(UUID submission) {
@@ -231,6 +242,11 @@ public class SubmissionStore {
     // ---- mapping ----------------------------------------------------------------------------------
 
     private static Instant at(ResultSet rs, String c) throws SQLException { return rs.getObject(c, OffsetDateTime.class).toInstant(); }
+
+    private static Sent sent(ResultSet rs) throws SQLException {
+        OffsetDateTime d = rs.getObject("delivered_at", OffsetDateTime.class);
+        return new Sent(rs.getString("recipient"), rs.getString("subject"), rs.getString("body"), at(rs, "sent_at"), d == null ? null : d.toInstant(), rs.getString("delivery_error"));
+    }
 
     private static Row row(ResultSet rs) throws SQLException {
         return new Row(rs.getObject("id", UUID.class), rs.getString("reference"), rs.getString("broker_email"), rs.getString("broker_name"), rs.getString("subject"),

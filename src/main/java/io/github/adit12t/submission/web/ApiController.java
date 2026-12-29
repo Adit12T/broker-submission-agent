@@ -6,6 +6,8 @@ import io.github.adit12t.submission.security.Person;
 import io.github.adit12t.submission.store.AuditLog;
 import io.github.adit12t.submission.store.SubmissionStore;
 import io.github.adit12t.submission.store.SubmissionStore.Row;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -66,6 +68,14 @@ public class ApiController {
         double cost = (in * props.price().inputPerMillion() + out * props.price().outputPerMillion()) / 1_000_000;
         return new Detail(s, store.analysis(s.id()).orElse(null), store.documents(s.id()), store.pendingDraft(s.id()).orElse(null), store.drafts(s.id()), store.sent(s.id()),
                 store.referral(s.id()).orElse(null), steps, new Usage(steps.size(), in, out, steps.stream().mapToLong(SubmissionStore.Step::durationMs).sum(), cost), audit.of(s.id()));
+    }
+
+    /** Always a download, so the browser never opens a broker's file inside the desk. */
+    @GetMapping("/submissions/{reference}/documents/{id}/original")
+    public ResponseEntity<byte[]> original(@PathVariable String reference, @PathVariable UUID id) {
+        var file = service.original(service.get(reference), id);
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.name()).build().toString()).body(file.content());
     }
 
     @PutMapping("/submissions/{reference}/draft")

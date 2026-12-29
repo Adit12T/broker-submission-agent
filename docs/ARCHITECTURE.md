@@ -4,7 +4,7 @@
 flowchart LR
   M[Mail gateway] -->|email| API[REST API]
   API --> W{{Temporal workflow<br/>supervisor}}
-  W --> R[Reader<br/>email, PDF, CSV]
+  W --> R[Reader<br/>email, PDF, scan, CSV]
   W --> X[Extractor<br/>sub-agent]
   W --> G[Evidence check<br/>and rules]
   W --> I[Investigator<br/>sub-agent with read-only tools]
@@ -15,6 +15,7 @@ flowchart LR
   P --> H([Person in the review desk])
   H -->|approve this hash| W
   W -->|only after approval| O[(Outbox / released file)]
+  O -->|SMTP| B[Mail server]
   A[Outside AI agent] -->|MCP, own token| T[MCP server<br/>read and suggest]
   T --> P
 ```

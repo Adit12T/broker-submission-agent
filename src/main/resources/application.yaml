@@ -10,6 +10,13 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/submissions}
     username: ${DB_USER:submissions}
     password: ${DB_PASSWORD:}
+  # Empty host: approved emails stay in the outbox table and go nowhere.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties: {mail.smtp.auth: "${MAIL_AUTH:false}", mail.smtp.starttls.required: "${MAIL_TLS:true}", mail.smtp.starttls.enable: "${MAIL_TLS:true}", mail.smtp.connectiontimeout: 5000, mail.smtp.timeout: 10000, mail.smtp.writetimeout: 10000}
   security.oauth2.client:
     registration.keycloak:
       client-id: review-desk
@@ -54,6 +61,7 @@ management:
   health.mail.enabled: false
 
 app:
+  mailbox: ${MAILBOX:submissions@carrier.example}
   base-url: ${APP_BASE_URL:http://localhost:8080}
   oidc:
     issuer: ${OIDC_ISSUER:http://localhost:8180/realms/submissions}

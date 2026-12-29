@@ -29,6 +29,11 @@ services:
     volumes: ["./deploy/realm.json:/opt/keycloak/data/import/realm.json:ro"]
     ports: ["127.0.0.1:8180:8080"]
 
+  # A mail server for tests. It keeps each email and shows it on a web page. Nothing goes to the internet.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025"]
+
   app:
     build: .
     depends_on:
@@ -43,6 +48,12 @@ services:
       OIDC_ISSUER: http://localhost:8180/realms/submissions
       OIDC_INTERNAL_URL: http://keycloak:8080/realms/submissions
       DESK_CLIENT_SECRET: ${DESK_CLIENT_SECRET}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_TLS: ${MAIL_TLS:-false}
+      MAIL_AUTH: ${MAIL_AUTH:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MODEL_PROVIDER: ${MODEL_PROVIDER:-none}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}

@@ -1,6 +1,7 @@
 package io.github.adit12t.submission.web;
 
 import io.github.adit12t.submission.AppProperties;
+import io.github.adit12t.submission.domain.Model.Doc;
 import io.github.adit12t.submission.domain.Model.Draft;
 import io.github.adit12t.submission.intake.EmailParser;
 import io.github.adit12t.submission.intake.InboundEmail;
@@ -82,6 +83,13 @@ public class SubmissionService {
 
     public Row get(String reference) {
         return store.find(reference).orElseThrow(() -> new NoSuchElementException("There is no submission " + reference));
+    }
+
+    /** The file as the broker sent it. A person needs it to check text that was read from a scan. */
+    public InboundEmail.Attachment original(Row s, UUID document) {
+        Doc d = store.documents(s.id()).stream().filter(x -> x.id().equals(document)).findFirst().orElseThrow(() -> new NoSuchElementException("There is no such document"));
+        return emails.parse(store.raw(s.id(), d.round())).namedAttachments().stream().filter(a -> a.name().equals(d.name())).findFirst()
+                .orElseThrow(() -> new NoSuchElementException("The email text has no file"));
     }
 
     public void decide(Row s, UUID draft, String sha256, boolean approve, String actor, String reason) {

@@ -5,6 +5,7 @@
   python3 evals/flow.py --crash CMD     also kill the service in the middle and start it again with CMD
 """
 import argparse
+import io
 import os
 import signal
 import subprocess
@@ -98,6 +99,8 @@ def journey(gw, assistant, underwriter):
     d = client.wait(assistant, ref, ["WAITING_FOR_BROKER"])
     check("exactly one email is sent, with the approved text", len(d["sent"]) == 1 and d["sent"][0]["body"].strip().endswith("Thank you!"))
 
+    delivery(d["sent"][0]["body"])
+
     stranger = client.submit(gw, mail("2", f"Re: [{ref}]", "Subcontractor Cost: $1", sender="Eve <eve@evil.example>"))
     check("a reply from another sender does not touch the submission", stranger["reference"] != ref)
     reply = client.submit(gw, mail("3", f"Re: {d['sent'][0]['subject']}", "Subcontractor Cost: $120,000\n\nOn Monday, Support wrote:\n> Annual Revenue: $1"))
@@ -112,6 +115,49 @@ def journey(gw, assistant, underwriter):
     check("the release names the person", d["referral"]["releasedBy"] == "underwriter")
     check("the audit log is intact", assistant.get("/api/audit/verify").json()["intact"])
     return ref
+
+
+def scan(gw, assistant):
+    """A PDF that is only a picture, as from a scanner."""
+    from PIL import Image, ImageDraw, ImageFont
+    from reportlab.pdfgen import canvas
+    picture = Image.new("L", (1700, 2200), 255)
+    pen, font = ImageDraw.Draw(picture), ImageFont.load_default(size=40)
+    for i, line in enumerate(APPLICATION.splitlines()):
+        pen.text((150, 150 + i * 80), line, fill=0, font=font)
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=(612, 792))
+    c.drawInlineImage(picture, 0, 0, 612, 792)
+    c.save()
+    m = EmailMessage()
+    m["From"], m["Subject"], m["Message-ID"] = "Dana <dana@harborbrokers.example>", "Scanned application", f"<flow-scan-{RUN}@harborbrokers.example>"
+    m.set_content("The application is a scan.")
+    m.add_attachment(buf.getvalue(), maintype="application", subtype="pdf", filename="scan.pdf")
+    ref = client.submit(gw, m.as_bytes())["reference"]
+    d = client.wait(assistant, ref, ["AWAITING_EMAIL_APPROVAL"])
+    facts = {f["field"]: f["value"] for f in d["analysis"]["facts"]}
+    check("a scanned PDF is read", facts.get("annual_revenue") == "4200000" and facts.get("naics_code") == "423840", str(facts))
+    check("the person is told that it is a scan", any("read from a scan" in f for f in d["analysis"]["flags"]), str(d["analysis"]["flags"]))
+    doc = next(x for x in d["documents"] if x["name"] == "scan.pdf")
+    r = assistant.get(f"/api/submissions/{ref}/documents/{doc['id']}/original")
+    check("the original file can be downloaded, and only as a download", r.content == buf.getvalue() and r.headers["content-disposition"].startswith("attachment"), str(r.status_code))
+    other = client.submit(gw, mail("5", "New submission", "Named Insured: Other LLC"))["reference"]
+    check("a document is only served for its own submission", assistant.get(f"/api/submissions/{other}/documents/{doc['id']}/original").status_code == 404)
+
+
+def delivery(text):
+    """Looks in Mailpit, the test mail server of the Docker stack."""
+    url = os.environ.get("MAILPIT_URL", "http://localhost:8025")
+    try:
+        found = httpx.get(url + "/api/v1/search", params={"query": f'subject:"{RUN}"'}, timeout=5).json()["messages"]
+    except httpx.ConnectError:
+        if os.environ.get("MAILPIT_URL"):
+            check("the test mail server answers", False)
+        return print("skip  there is no Mailpit here, so the mail server was not checked", flush=True)
+    check("the mail server got the approved email exactly once", len(found) == 1 and found[0]["To"][0]["Address"] == "dana@harborbrokers.example", str(found)[:300])
+    if found:
+        body = httpx.get(f"{url}/api/v1/message/{found[0]['ID']}", timeout=5).json()["Text"]
+        check("it holds exactly the approved text", body.replace("\r", "").strip() == text.strip())
 
 
 def access(gw, assistant, ref):
@@ -174,6 +220,7 @@ def main():
     gw, assistant, underwriter = client.gateway(), client.person("assistant"), client.person("underwriter")
     ref = journey(gw, assistant, underwriter)
     access(gw, assistant, ref)
+    scan(gw, assistant)
     if a.crash:
         crash(gw, assistant, a.crash)
     print(f"{sum(RESULTS)} of {len(RESULTS)} checks passed")

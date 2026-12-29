@@ -26,7 +26,7 @@ public record AppProperties(
     public record StepUp(@DefaultValue("15m") Duration maxAge) {}
 
     public record Limits(@DefaultValue("10485760") int maxMessageBytes, @DefaultValue("12") int maxAttachments,
-                         @DefaultValue("60") int maxPages, @DefaultValue("200000") int maxCharsPerDocument) {}
+                         @DefaultValue("60") int maxPages, @DefaultValue("10") int maxScannedPages, @DefaultValue("200000") int maxCharsPerDocument) {}
 
     /** US dollars per million tokens. Set these to your provider's price; 0 hides the cost. */
     public record Price(@DefaultValue("0") double inputPerMillion, @DefaultValue("0") double outputPerMillion) {}

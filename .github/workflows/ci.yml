@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with: {distribution: temurin, java-version: "21", cache: maven}
+      - run: sudo apt-get update -q && sudo apt-get install -y -q tesseract-ocr
       - name: Unit, workflow and database tests
         env: {TEST_DB_URL: "jdbc:postgresql://localhost:5432/test", TEST_DB_USER: test, TEST_DB_PASSWORD: ci-only}
         run: mvn -B -ntp verify
@@ -45,6 +46,7 @@ jobs:
           done
       - name: Evaluate
         working-directory: broker-submission-agent
+        env: {MAILPIT_URL: "http://localhost:8025"}
         run: aieval run evals/broker-submission.yaml --no-judge --strict
       - name: Summary
         if: always()

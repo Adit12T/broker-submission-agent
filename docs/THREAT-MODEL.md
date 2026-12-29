@@ -15,7 +15,9 @@ The design does not trust the model for this. It removes the ability.
 | The model promises a price or coverage | Code refuses such sentences and uses the standard text. The model never writes the list of questions | `OutputChecksTest` |
 | The text changes after a person approved it | An approval is for one SHA-256 hash. The database refuses to change a draft | `StoreTest`, `flow.py` |
 | Code sends without approval | A PostgreSQL trigger refuses an outbox row or a released file without an approved draft | `StoreTest` |
-| The same email is sent twice after a crash | One outbox row for each draft. The Temporal step can run again without harm | `flow.py --crash` |
+| The same email is sent twice after a crash | One outbox row for each draft, and a fixed Message-ID, so that a rare second copy can be found | `flow.py --crash` |
+| A broker's file attacks the browser of the person | The desk shows text only. The original file is always a download, never a page | `flow.py` |
+| A wrong character in a scan becomes a fact | The desk marks each scan and gives the original file. The evidence check cannot find this | `IntakeTest`, `flow.py` |
 | An agent uses a person's rights | Agents and people have different clients, audiences and scopes. Decisions refuse agent and service accounts | `PersonTest`, `flow.py` |
 | An open browser is used later to release a file | A release needs a login from the last 15 minutes (RFC 9470, step-up authentication) | `PersonTest` |
 | A stranger answers in the name of the broker | A reply counts only if the reference and the sender address match | `flow.py` |
@@ -31,4 +33,5 @@ The design does not trust the model for this. It removes the ability.
 - The list of attack phrases is not complete. It is a warning for the person and not the protection.
 - A person with write access to the database can delete the newest audit rows. Send the hashes to another system to detect this.
 - Temporal and PostgreSQL have no transport encryption or fine access rules in the local stack.
+- PDFBox and Tesseract open files from strangers. They run in a container without root rights and with a read-only disk, but not in a sandbox of their own.
 - There is no virus scan and no data retention job.

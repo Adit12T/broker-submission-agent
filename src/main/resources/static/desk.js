@@ -46,7 +46,7 @@ async function open(reference) {
   const changed = reference !== current;
   current = reference;
   detail = await api('/submissions/' + reference);
-  const version = JSON.stringify([detail.submission, detail.pending?.id, detail.analysis?.version, me]);
+  const version = JSON.stringify([detail.submission, detail.pending?.id, detail.analysis?.version, detail.sent, me]);
   if (!changed && (version === seen || editing)) return;
   seen = version;
   editing = false;
@@ -63,6 +63,7 @@ function work() {
     el('p', { className: 'lead', textContent: `${STATUS[s.status]}. ${s.reference} from ${s.brokerName || s.brokerEmail}.` + (a ? ` ${a.completeness}% of the fields are known, ${open} open ${open === 1 ? 'item' : 'items'}.` : '') }),
     s.possibleDuplicateOf && el('p', { className: 'warn', textContent: `${s.possibleDuplicateOf} has the same insured and effective date. This can be a duplicate.` }),
     ...(a ? a.flags : []).map(f => el('p', { className: 'warn', textContent: 'Check this document. ' + f })),
+    ...detail.sent.filter(m => m.problem).map(m => el('p', { className: 'warn', textContent: m.problem })),
     detail.pending && draft(detail.pending), a && appetite(a), a && a.gaps.length && gaps(a), a && facts(a), a && a.losses && losses(a.losses), history()].filter(k => k instanceof Node));
   $('work').scrollTop = 0;
 }
@@ -130,7 +131,8 @@ function read(doc, evidence) {
     else text.append(page);
   });
   if (!doc.pages.length) text.textContent = 'This file has no readable text. ' + doc.flags.join('. ');
-  $('reader').replaceChildren(el('div', { className: 'tabs', role: 'tablist' }, ...detail.documents.map(d => el('button', { role: 'tab', ariaSelected: String(d.id === doc.id), textContent: d.name + (d.round > 1 ? ` (reply ${d.round - 1})` : ''), onclick: () => read(d) }))), text);
+  const original = doc.kind === 'EMAIL' ? null : el('a', { className: 'original', href: `/api/submissions/${current}/documents/${doc.id}/original`, textContent: 'Download the original' });
+  $('reader').replaceChildren(el('div', { className: 'tabs', role: 'tablist' }, ...detail.documents.map(d => el('button', { role: 'tab', ariaSelected: String(d.id === doc.id), textContent: d.name + (d.round > 1 ? ` (reply ${d.round - 1})` : ''), onclick: () => read(d) }))), ...[original, text].filter(Boolean));
   const m = $('reader').querySelector('mark');
   if (m) m.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
