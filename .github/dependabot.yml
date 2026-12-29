@@ -2,6 +2,17 @@ version: 2
 updates:
   - {package-ecosystem: maven, directory: /, schedule: {interval: weekly}}
   - {package-ecosystem: github-actions, directory: /, schedule: {interval: weekly}}
-  - {package-ecosystem: docker, directory: /, schedule: {interval: weekly}}
-  - {package-ecosystem: docker-compose, directory: /, schedule: {interval: weekly}}
+  # The Java version must match java.version in pom.xml. Change them together, by hand.
+  - package-ecosystem: docker
+    directory: /
+    schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: maven}
+      - {dependency-name: eclipse-temurin, update-types: ["version-update:semver-major"]}
+  # A new major version of PostgreSQL cannot open the old data files. It needs a migration.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: {interval: weekly}
+    ignore:
+      - {dependency-name: postgres, update-types: ["version-update:semver-major"]}
   - {package-ecosystem: pip, directory: /evals, schedule: {interval: weekly}}

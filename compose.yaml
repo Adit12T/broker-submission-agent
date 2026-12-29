@@ -48,6 +48,10 @@ services:
       OIDC_ISSUER: http://localhost:8180/realms/submissions
       OIDC_INTERNAL_URL: http://keycloak:8080/realms/submissions
       DESK_CLIENT_SECRET: ${DESK_CLIENT_SECRET}
+      MAILBOX: ${MAILBOX:-submissions@carrier.example}
+      BROKER_REMINDER_AFTER: ${BROKER_REMINDER_AFTER:-3d}
+      PRICE_INPUT: ${PRICE_INPUT:-0}
+      PRICE_OUTPUT: ${PRICE_OUTPUT:-0}
       MAIL_HOST: ${MAIL_HOST:-mailpit}
       MAIL_PORT: ${MAIL_PORT:-1025}
       MAIL_TLS: ${MAIL_TLS:-false}

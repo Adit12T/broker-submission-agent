@@ -6,6 +6,7 @@ import io.github.adit12t.submission.security.Person;
 import io.github.adit12t.submission.store.AuditLog;
 import io.github.adit12t.submission.store.SubmissionStore;
 import io.github.adit12t.submission.store.SubmissionStore.Row;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -15,6 +16,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,8 +52,9 @@ public class ApiController {
     }
 
     @PostMapping(value = "/inbound", consumes = {"message/rfc822", MediaType.APPLICATION_OCTET_STREAM_VALUE})
-    public ResponseEntity<Received> inbound(@RequestBody byte[] raw) {
-        var in = service.receive(raw);
+    public ResponseEntity<Received> inbound(HttpServletRequest request) throws IOException {
+        // Reads one byte more than the limit, so that a huge message never fills the memory. The parser then refuses it.
+        var in = service.receive(request.getInputStream().readNBytes(props.limits().maxMessageBytes() + 1));
         return ResponseEntity.status(in.created() ? HttpStatus.ACCEPTED : HttpStatus.OK).body(new Received(in.reference(), in.round(), in.created()));
     }
 

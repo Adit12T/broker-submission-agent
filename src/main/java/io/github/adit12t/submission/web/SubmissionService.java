@@ -5,6 +5,7 @@ import io.github.adit12t.submission.domain.Model.Doc;
 import io.github.adit12t.submission.domain.Model.Draft;
 import io.github.adit12t.submission.intake.EmailParser;
 import io.github.adit12t.submission.intake.InboundEmail;
+import io.github.adit12t.submission.store.AuditLog;
 import io.github.adit12t.submission.store.SubmissionStore;
 import io.github.adit12t.submission.store.SubmissionStore.Inbound;
 import io.github.adit12t.submission.store.SubmissionStore.Row;
@@ -33,12 +34,14 @@ public class SubmissionService {
     private final EmailParser emails;
     private final WorkflowClient temporal;
     private final AppProperties props;
+    private final AuditLog audit;
 
-    public SubmissionService(SubmissionStore store, EmailParser emails, WorkflowClient temporal, AppProperties props) {
+    public SubmissionService(SubmissionStore store, EmailParser emails, WorkflowClient temporal, AppProperties props, AuditLog audit) {
         this.store = store;
         this.emails = emails;
         this.temporal = temporal;
         this.props = props;
+        this.audit = audit;
     }
 
     /** The caller must read the state again: someone else changed it first. */
@@ -60,8 +63,17 @@ public class SubmissionService {
             }
         }
         if (in.round() == 1) start(in);
-        else temporal.newUntypedWorkflowStub(SubmissionWorkflow.id(in.submissionId())).signal("brokerReplied", in.round());
+        else tellWorkflow(in);
         return in;
+    }
+
+    private void tellWorkflow(Inbound in) {
+        try {
+            temporal.newUntypedWorkflowStub(SubmissionWorkflow.id(in.submissionId())).signal("brokerReplied", in.round());
+        } catch (WorkflowNotFoundException e) {
+            // The submission finished first. A copy of an old reply needs no work; a new reply must be visible to a person.
+            if (in.created()) audit.append(in.submissionId(), "workflow", "REPLY_NOT_READ", "round " + in.round() + " arrived after the submission was finished");
+        }
     }
 
     /** A reply counts only when the reference and the sender both match. Otherwise it is a new submission. */

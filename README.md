@@ -59,9 +59,9 @@ Rules are perfect on a format that they know and almost useless on a new one. Th
 - The model invented values such as "Provided in the email body". The evidence check refused them, so none reached the file.
 - No result with a Claude model is published, because none was measured. See [Measure a Claude model](#measure-a-claude-model).
 
-Raw results: [`docs/results`](docs/results). `flow.py` has 45 checks, and CI runs all of them on the Docker stack. The crash test adds 4 checks. It passes on a local stack and is not in CI.
+Raw results: [`docs/results`](docs/results). `flow.py` has 48 checks, and CI runs all of them on the Docker stack. The crash test adds 4 checks. It passes on a local stack and is not in CI.
 
-**Faults that testing found and that are now fixed:** a killed service left work waiting for 15 minutes (no heartbeat). The tool limit was in the settings but not connected to the tool loop. A small model could write without end. A cut answer lost all its values.
+**Faults that testing found and that are now fixed:** a killed service left work waiting for 15 minutes (no heartbeat). The tool limit was in the settings but not connected to the tool loop. A small model could write without end. A cut answer lost all its values. A copy of an old reply gave a server error. A logout left the Keycloak session open, so the next person on the same computer did not need a password.
 
 ## Start it
 

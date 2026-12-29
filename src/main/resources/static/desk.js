@@ -177,7 +177,7 @@ $('file').onchange = attempt(async () => {
   say(r.created ? (r.round > 1 ? `The reply was added to ${r.reference}.` : `${r.reference} is being read.`) : `This email is already in ${r.reference}.`);
   await open(r.reference); await queue();
 });
-$('logout').onclick = attempt(async () => { await api('/logout', { method: 'POST' }); location.reload(); });
+$('logout').onclick = attempt(async () => { location.assign((await api('/logout', { method: 'POST' })).location); });
 
 (async () => {
   try {

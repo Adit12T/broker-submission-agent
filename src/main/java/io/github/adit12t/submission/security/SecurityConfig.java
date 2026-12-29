@@ -30,6 +30,9 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.json.JsonMapper;
+
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -63,7 +66,7 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain desk(HttpSecurity http, ClientRegistrationRepository clients, @Value("${app.oidc.issuer}") String issuer, @Value("${app.oidc.jwks}") String jwks) throws Exception {
+    SecurityFilterChain desk(HttpSecurity http, AppProperties props, JsonMapper json, ClientRegistrationRepository clients, @Value("${app.oidc.issuer}") String issuer, @Value("${app.oidc.jwks}") String jwks) throws Exception {
         var pkce = new DefaultOAuth2AuthorizationRequestResolver(clients, "/oauth2/authorization");
         pkce.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce().andThen(r -> {
             // The desk sends the person here again when a login is too old for the action.
@@ -83,7 +86,13 @@ public class SecurityConfig {
                         org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
                 .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), PathPatternRequestMatcher.withDefaults().matcher("/api/**")))
                 .oauth2Login(o -> o.authorizationEndpoint(e -> e.authorizationRequestResolver(pkce)).userInfoEndpoint(u -> u.userAuthoritiesMapper(idTokenRoles())).defaultSuccessUrl("/", true))
-                .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, x) -> r.setStatus(204)))
+                .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, x) -> {
+                    // Keycloak has its own session. If it stays open, the next person on this computer gets in without a password.
+                    String page = UriComponentsBuilder.fromUriString(issuer + "/protocol/openid-connect/logout").queryParam("client_id", "review-desk")
+                            .queryParam("post_logout_redirect_uri", "{back}").encode().buildAndExpand(props.baseUrl() + "/").toUriString();
+                    r.setContentType("application/json");
+                    json.writeValue(r.getOutputStream(), Map.of("location", page));
+                }))
                 .oauth2ResourceServer(o -> o.jwt(j -> j.decoder(decoder(issuer, jwks, API_AUDIENCE)).jwtAuthenticationConverter(SecurityConfig::convert)))
                 .build();
     }
