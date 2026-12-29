@@ -1,0 +1,72 @@
+server:
+  port: ${PORT:8080}
+  servlet.session.cookie: {http-only: true, same-site: lax, secure: "${SECURE_COOKIES:false}"}
+  error.include-message: never
+
+spring:
+  application.name: broker-submission-agent
+  threads.virtual.enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/submissions}
+    username: ${DB_USER:submissions}
+    password: ${DB_PASSWORD:}
+  # Empty host: approved emails stay in the outbox table and go nowhere.
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties: {mail.smtp.auth: "${MAIL_AUTH:false}", mail.smtp.starttls.required: "${MAIL_TLS:true}", mail.smtp.starttls.enable: "${MAIL_TLS:true}", mail.smtp.connectiontimeout: 5000, mail.smtp.timeout: 10000, mail.smtp.writetimeout: 10000}
+  security.oauth2.client:
+    registration.keycloak:
+      client-id: review-desk
+      client-secret: ${DESK_CLIENT_SECRET:}
+      authorization-grant-type: authorization_code
+      redirect-uri: "${APP_BASE_URL:http://localhost:8080}/login/oauth2/code/{registrationId}"
+      scope: [openid, profile]
+    provider.keycloak:
+      # The browser uses the public address. The service uses the internal address.
+      authorization-uri: ${app.oidc.issuer}/protocol/openid-connect/auth
+      token-uri: ${OIDC_INTERNAL_URL:${app.oidc.issuer}}/protocol/openid-connect/token
+      jwk-set-uri: ${app.oidc.jwks}
+      user-name-attribute: preferred_username
+  temporal:
+    connection.target: ${TEMPORAL_TARGET:localhost:7233}
+    namespace: ${TEMPORAL_NAMESPACE:default}
+    workers-auto-discovery.packages: [io.github.adit12t.submission.workflow]
+  ai:
+    # none (no model, free), anthropic or ollama
+    model:
+      chat: ${MODEL_PROVIDER:none}
+      embedding: none
+      image: none
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:}
+      chat: {model: "${ANTHROPIC_MODEL:claude-haiku-5-5}", max-tokens: 4096}
+    ollama:
+      base-url: ${OLLAMA_URL:http://localhost:11434}
+      chat: {model: "${OLLAMA_MODEL:qwen2.5:3b}", temperature: 0, num-ctx: 8192, num-predict: 1500}   # small models can repeat themselves without end
+    tools.limits: {max-total-tool-calls: 12, max-calls-per-tool-default: 8, on-limit-exceeded: RETURN_ERROR_RESPONSE}
+    mcp.server:
+      name: broker-submission-agent
+      version: 0.1.0
+      type: SYNC
+      protocol: MODERN
+      modern.mcp-endpoint: /mcp
+      instructions: Read broker submissions and suggest email text. A person approves everything that leaves the system.
+
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true
+  health.mail.enabled: false
+
+app:
+  mailbox: ${MAILBOX:submissions@carrier.example}
+  base-url: ${APP_BASE_URL:http://localhost:8080}
+  oidc:
+    issuer: ${OIDC_ISSUER:http://localhost:8180/realms/submissions}
+    jwks: ${OIDC_INTERNAL_URL:${app.oidc.issuer}}/protocol/openid-connect/certs
+  trusted-clients: ${TRUSTED_CLIENTS:review-desk}
+  broker: {reminder-after: "${BROKER_REMINDER_AFTER:3d}", max-reminders: 2}
+  step-up.max-age: ${STEP_UP_MAX_AGE:15m}
+  price: {input-per-million: "${PRICE_INPUT:0}", output-per-million: "${PRICE_OUTPUT:0}"}

@@ -1,0 +1,9 @@
+target/
+.env
+.work/
+evals/data/
+evals/reports/
+__pycache__/
+*.log
+.idea/
+*.iml

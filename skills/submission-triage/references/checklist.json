@@ -1,0 +1,26 @@
+{
+  "note": "Field names and rules written for this demo. They are not taken from any ACORD form or carrier document.",
+  "lines": {"GL": "General Liability", "PROPERTY": "Property", "WC": "Workers Compensation", "AUTO": "Commercial Auto"},
+  "loss_history": {"years_required": 5, "max_valuation_age_days": 90},
+  "fields": [
+    {"name": "insured_name", "label": "Insured name", "type": "TEXT", "lines": ["ALL"], "question": "What is the full legal name of the insured?"},
+    {"name": "mailing_address", "label": "Mailing address", "type": "TEXT", "lines": ["ALL"], "question": "What is the insured's mailing address?"},
+    {"name": "state", "label": "Primary state", "type": "STATE", "lines": ["ALL"], "question": "In which state are the main operations?"},
+    {"name": "fein", "label": "Federal tax ID", "type": "TAX_ID", "lines": ["ALL"], "question": "What is the insured's federal tax ID (FEIN)?"},
+    {"name": "naics_code", "label": "Industry code (NAICS)", "type": "CODE", "lines": ["ALL"], "question": "What is the 6-digit NAICS industry code?"},
+    {"name": "operations", "label": "Description of operations", "type": "TEXT", "lines": ["ALL"], "question": "Please describe the insured's operations."},
+    {"name": "years_in_business", "label": "Years in business", "type": "INTEGER", "lines": ["ALL"], "question": "How many years has the insured been in business?"},
+    {"name": "effective_date", "label": "Effective date", "type": "DATE", "lines": ["ALL"], "question": "What is the requested effective date?"},
+    {"name": "lines_requested", "label": "Lines requested", "type": "LINES", "lines": ["ALL"], "question": "Which lines of coverage are requested?"},
+    {"name": "annual_revenue", "label": "Annual revenue", "type": "MONEY", "lines": ["GL"], "question": "What is the insured's annual revenue?"},
+    {"name": "subcontractor_cost", "label": "Annual subcontractor cost", "type": "MONEY", "lines": ["GL"], "question": "What is the annual cost of subcontractors? Enter 0 if none are used."},
+    {"name": "employee_count", "label": "Number of employees", "type": "INTEGER", "lines": ["WC"], "question": "How many employees does the insured have?"},
+    {"name": "annual_payroll", "label": "Annual payroll", "type": "MONEY", "lines": ["WC"], "question": "What is the total annual payroll?"},
+    {"name": "experience_mod", "label": "Experience modification", "type": "DECIMAL", "lines": ["WC"], "question": "What is the current experience modification factor?"},
+    {"name": "building_value", "label": "Total building value", "type": "MONEY", "lines": ["PROPERTY"], "question": "What is the total building replacement value?"},
+    {"name": "construction_type", "label": "Construction type", "type": "CONSTRUCTION", "lines": ["PROPERTY"], "question": "What is the building construction type?"},
+    {"name": "year_built", "label": "Year built", "type": "INTEGER", "lines": ["PROPERTY"], "question": "In what year was the building built?"},
+    {"name": "sprinklered", "label": "Sprinklers", "type": "BOOLEAN", "lines": ["PROPERTY"], "question": "Is the building fully sprinklered (yes or no)?"},
+    {"name": "vehicle_count", "label": "Number of vehicles", "type": "INTEGER", "lines": ["AUTO"], "question": "How many vehicles are in the fleet?"}
+  ]
+}

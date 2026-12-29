@@ -1,0 +1,70 @@
+# The local stack. Run scripts/init-secrets.sh first. All ports listen on this computer only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_DB: submissions, POSTGRES_USER: submissions, POSTGRES_PASSWORD: "${DB_PASSWORD:?run scripts/init-secrets.sh}"}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD-SHELL, pg_isready -U submissions], interval: 3s, retries: 20}
+
+  temporal:
+    image: temporalio/temporal:1.11.0
+    command: [server, start-dev, --ip, 0.0.0.0, --db-filename, /home/temporal/temporal.db, --log-level, warn]
+    volumes: [temporal:/home/temporal]
+    ports: ["127.0.0.1:8233:8233"]   # the Temporal web UI
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: [start-dev, --import-realm]
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      APP_BASE_URL: ${APP_BASE_URL}
+      DESK_CLIENT_SECRET: ${DESK_CLIENT_SECRET}
+      GATEWAY_CLIENT_SECRET: ${GATEWAY_CLIENT_SECRET}
+      AGENT_CLIENT_SECRET: ${AGENT_CLIENT_SECRET}
+      ASSISTANT_PASSWORD: ${ASSISTANT_PASSWORD}
+      UNDERWRITER_PASSWORD: ${UNDERWRITER_PASSWORD}
+    volumes: ["./deploy/realm.json:/opt/keycloak/data/import/realm.json:ro"]
+    ports: ["127.0.0.1:8180:8080"]
+
+  # A mail server for tests. It keeps each email and shows it on a web page. Nothing goes to the internet.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports: ["127.0.0.1:8025:8025"]
+
+  app:
+    build: .
+    depends_on:
+      postgres: {condition: service_healthy}
+      temporal: {condition: service_started}
+      keycloak: {condition: service_started}
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL}
+      DB_URL: jdbc:postgresql://postgres:5432/submissions
+      DB_PASSWORD: ${DB_PASSWORD}
+      TEMPORAL_TARGET: temporal:7233
+      OIDC_ISSUER: http://localhost:8180/realms/submissions
+      OIDC_INTERNAL_URL: http://keycloak:8080/realms/submissions
+      DESK_CLIENT_SECRET: ${DESK_CLIENT_SECRET}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_TLS: ${MAIL_TLS:-false}
+      MAIL_AUTH: ${MAIL_AUTH:-false}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MODEL_PROVIDER: ${MODEL_PROVIDER:-none}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-haiku-5-5}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: on-failure
+
+volumes: {db: {}, temporal: {}}

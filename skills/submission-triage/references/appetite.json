@@ -1,0 +1,15 @@
+{
+  "note": "Rules of a fictional carrier, written for this demo.",
+  "allowed_states": ["AZ", "CA", "CO", "ID", "IL", "NM", "NV", "NY", "OR", "TX", "UT", "WA"],
+  "rules": [
+    {"id": "AP-01", "decision": "OUT", "kind": "state_not_allowed", "text": "The carrier does not write business in this state."},
+    {"id": "AP-02", "decision": "OUT", "kind": "naics_prefix", "values": ["2131", "238160", "325920", "713990"], "text": "This industry class is outside the appetite."},
+    {"id": "AP-03", "decision": "REFER", "kind": "naics_prefix", "values": ["236", "237", "484", "7224"], "text": "This industry class needs a senior underwriter."},
+    {"id": "AP-04", "decision": "REFER", "kind": "field_above", "field": "building_value", "value": 25000000, "text": "The building value is above 25,000,000."},
+    {"id": "AP-05", "decision": "REFER", "kind": "field_above", "field": "experience_mod", "value": 1.25, "text": "The experience modification is above 1.25."},
+    {"id": "AP-06", "decision": "REFER", "kind": "field_below", "field": "years_in_business", "value": 3, "text": "The insured has been in business for less than 3 years."},
+    {"id": "AP-07", "decision": "REFER", "kind": "claims_at_least", "value": 5, "text": "There are 5 or more claims in the loss history."},
+    {"id": "AP-08", "decision": "REFER", "kind": "largest_claim_above", "value": 250000, "text": "One claim is above 250,000."},
+    {"id": "AP-09", "decision": "REFER", "kind": "old_frame_unsprinklered", "value": 1950, "text": "Frame construction built before 1950 without sprinklers."}
+  ]
+}

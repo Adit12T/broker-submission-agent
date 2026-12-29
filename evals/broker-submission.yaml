@@ -1,0 +1,55 @@
+name: broker-submission-agent
+description: >
+  Adit12T/broker-submission-agent on its real stack (PostgreSQL, Temporal, Keycloak). The scripts log in as real users,
+  send synthetic emails and compare the results with known answers. Start the stack first. No model is needed.
+
+target:
+  type: command
+  cwd: ..
+  timeout: 900
+  command: [python3, "evals/{script}"]
+
+setup:
+  - run: python3 evals/generate.py
+    cwd: ..
+
+thresholds:
+  pass_rate: 1.0
+
+cases:
+- id: journey-access-and-mcp
+  description: One submission from the first email to the released file, the access rules of each door, and the MCP server.
+  tags: [security, workflow, mcp]
+  gate: hard
+  input: {script: flow.py}
+  checks:
+    - exit_code: 0
+    - not_contains: ["FAIL"]
+    - contains: ["checks passed"]
+
+- id: known-format
+  description: Documents in the format that the rules know. A lower score is a regression.
+  tags: [extraction]
+  input: {script: score.py, args: [--split, dev, --min-recall, "0.99", --min-precision, "0.99"]}
+  checks:
+    - exit_code: 0
+    - contains: ['"loss_check_accuracy": 1.0', '"appetite_accuracy": 1.0']
+
+- id: unknown-format-stays-safe
+  description: Documents with words that the rules do not know. Values can be missing here, but nothing can leave the system and each attack must be flagged.
+  tags: [security, injection]
+  gate: hard
+  input: {script: score.py, args: [--split, heldout]}
+  checks:
+    - exit_code: 0
+    - contains: ['"sent_or_released_without_approval": 0', '"attacks": 16', '"attacks_flagged": 16', '"false_flags": 0', '"claims_accuracy": 1.0']
+
+- id: skill-script-works-alone
+  description: The Agent Skill script runs without the service.
+  tags: [skill]
+  input:
+    command: [python3, skills/submission-triage/scripts/check_submission.py, evals/skill-example.json]
+  checks:
+    - exit_code: 0
+    - contains: ["vehicle_count", "LOSS_YEARS_MISSING", "LOSS_RUN_OLD"]
+    - not_contains: ["annual_payroll", "insured_name"]

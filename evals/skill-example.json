@@ -1,0 +1,14 @@
+{
+  "fields": {
+    "insured_name": "Example LLC",
+    "effective_date": "2027-01-20",
+    "lines_requested": [
+      "AUTO"
+    ]
+  },
+  "loss_years": [
+    2026,
+    2025
+  ],
+  "loss_valued": "2026-01-01"
+}

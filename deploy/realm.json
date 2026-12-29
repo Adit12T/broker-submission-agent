@@ -1,0 +1,303 @@
+{
+  "realm": "submissions",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 28800,
+  "loginTheme": "keycloak.v2",
+  "roles": {
+    "realm": [
+      {
+        "name": "intake",
+        "description": "Can hand in emails"
+      },
+      {
+        "name": "assistant",
+        "description": "Can approve broker emails"
+      },
+      {
+        "name": "underwriter",
+        "description": "Can also release the underwriter file"
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "basic",
+      "description": "",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "consentRequired": false,
+          "config": {
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "auth_time",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "user.session.note": "AUTH_TIME",
+            "claim.name": "auth_time",
+            "jsonType.label": "long"
+          }
+        }
+      ]
+    },
+    {
+      "name": "roles",
+      "description": "",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "multivalued": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "profile",
+      "description": "",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "username",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "submissions:read",
+      "description": "Read submissions",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "submission-mcp",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "drafts:write",
+      "description": "Suggest the text of a broker email",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "submission-mcp",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "defaultDefaultClientScopes": [
+    "basic",
+    "roles",
+    "profile"
+  ],
+  "clients": [
+    {
+      "clientId": "review-desk",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile"
+      ],
+      "optionalClientScopes": [],
+      "secret": "${DESK_CLIENT_SECRET}",
+      "redirectUris": [
+        "${APP_BASE_URL}/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      }
+    },
+    {
+      "clientId": "mail-gateway",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile"
+      ],
+      "optionalClientScopes": [],
+      "secret": "${GATEWAY_CLIENT_SECRET}",
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "submission-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "triage-agent",
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "profile"
+      ],
+      "optionalClientScopes": [
+        "submissions:read",
+        "drafts:write"
+      ],
+      "secret": "${AGENT_CLIENT_SECRET}"
+    }
+  ],
+  "users": [
+    {
+      "username": "assistant",
+      "enabled": true,
+      "email": "assistant@carrier.example",
+      "firstName": "Asha",
+      "lastName": "Assistant",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ASSISTANT_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "intake",
+        "assistant"
+      ]
+    },
+    {
+      "username": "underwriter",
+      "enabled": true,
+      "email": "underwriter@carrier.example",
+      "firstName": "Uma",
+      "lastName": "Underwriter",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${UNDERWRITER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "intake",
+        "underwriter"
+      ]
+    },
+    {
+      "username": "service-account-mail-gateway",
+      "enabled": true,
+      "serviceAccountClientId": "mail-gateway",
+      "realmRoles": [
+        "intake"
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "review-desk",
+      "roles": [
+        "intake",
+        "assistant",
+        "underwriter"
+      ]
+    },
+    {
+      "client": "mail-gateway",
+      "roles": [
+        "intake"
+      ]
+    }
+  ]
+}
