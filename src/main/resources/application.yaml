@@ -38,7 +38,7 @@ spring:
       chat: {model: "${ANTHROPIC_MODEL:claude-haiku-5-5}", max-tokens: 4096}
     ollama:
       base-url: ${OLLAMA_URL:http://localhost:11434}
-      chat: {model: "${OLLAMA_MODEL:qwen2.5:3b}", temperature: 0, num-ctx: 8192}
+      chat: {model: "${OLLAMA_MODEL:qwen2.5:3b}", temperature: 0, num-ctx: 8192, num-predict: 1500}   # small models can repeat themselves without end
     tools.limits: {max-total-tool-calls: 12, max-calls-per-tool-default: 8, on-limit-exceeded: RETURN_ERROR_RESPONSE}
     mcp.server:
       name: broker-submission-agent

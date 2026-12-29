@@ -48,7 +48,7 @@ cases:
   description: The Agent Skill script runs without the service.
   tags: [skill]
   input:
-    command: ["sh", "-c", "echo '{\"fields\": {\"insured_name\": \"A\", \"effective_date\": \"2027-01-20\", \"lines_requested\": [\"AUTO\"]}, \"loss_years\": [2026, 2025], \"loss_valued\": \"2026-01-01\"}' > {out}/r.json && python3 skills/submission-triage/scripts/check_submission.py {out}/r.json"]
+    command: [python3, skills/submission-triage/scripts/check_submission.py, evals/skill-example.json]
   checks:
     - exit_code: 0
     - contains: ["vehicle_count", "LOSS_YEARS_MISSING", "LOSS_RUN_OLD"]

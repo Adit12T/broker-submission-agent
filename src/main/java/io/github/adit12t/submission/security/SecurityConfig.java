@@ -52,7 +52,7 @@ public class SecurityConfig {
     SecurityFilterChain mcp(HttpSecurity http, AppProperties props, @Value("${app.oidc.issuer}") String issuer, @Value("${app.oidc.jwks}") String jwks) throws Exception {
         return http.securityMatcher("/mcp", "/mcp/**", "/.well-known/oauth-protected-resource/**", "/.well-known/oauth-protected-resource")
                 .authorizeHttpRequests(a -> a.requestMatchers("/.well-known/**").permitAll().anyRequest().authenticated())
-                .csrf(c -> c.disable())   // bearer tokens only; this chain has no cookies
+                .csrf(c -> c.ignoringRequestMatchers(r -> r.getCookies() == null))   // only a browser sends cookies; agents use a bearer token
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .oauth2ResourceServer(o -> o
                         .protectedResourceMetadata(m -> m.protectedResourceMetadataCustomizer(b -> b

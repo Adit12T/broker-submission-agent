@@ -60,7 +60,7 @@ class InvestigatorTest {
     void searchesTheDocumentsAndReturnsAValueWithItsQuote() throws Exception {
         script.add(tool("read_skill_reference", "{\"name\":\"synonyms\"}"));
         script.add(tool("search_documents", "{\"words\":\"employees headcount crew\"}"));
-        script.add(new AssistantMessage("{\"items\":[{\"field\":\"employee_count\",\"value\":\"48\",\"document\":\"profile.pdf\",\"page\":1,\"quote\":\"Crew size 48\"}]}"));
+        script.add(new AssistantMessage("[{\"field\":\"employee_count\",\"value\":\"48\",\"document\":\"profile.pdf\",\"page\":1,\"quote\":\"Crew size 48\"}]"));
         var hits = agents().investigate(doc.submissionId(), List.of(doc), gaps);
         assertThat(hits).hasSize(1);
         assertThat(hits.getFirst().candidate().value()).isEqualTo("48");
@@ -69,7 +69,7 @@ class InvestigatorTest {
 
     @Test
     void ignoresFieldsThatNobodyAskedFor() throws Exception {
-        script.add(new AssistantMessage("{\"items\":[{\"field\":\"fein\",\"value\":\"12-3456789\",\"document\":\"profile.pdf\",\"page\":1,\"quote\":\"x\"}]}"));
+        script.add(new AssistantMessage("[{\"field\":\"fein\",\"value\":\"12-3456789\",\"document\":\"profile.pdf\",\"page\":1,\"quote\":\"x\"}]"));
         assertThat(agents().investigate(doc.submissionId(), List.of(doc), gaps)).isEmpty();
     }
 
@@ -82,7 +82,7 @@ class InvestigatorTest {
     @Test
     void anEndlessToolLoopStops() throws Exception {
         for (int i = 0; i < 30; i++) script.add(tool("search_documents", "{\"words\":\"crew\"}"));
-        script.add(new AssistantMessage("{\"items\":[]}"));
+        script.add(new AssistantMessage("[]"));
         assertThat(agents().investigate(doc.submissionId(), List.of(doc), gaps)).isEmpty();
         assertThat(toolResults().stream().filter(r -> r.contains("Crew size")).count()).isEqualTo(12);
     }

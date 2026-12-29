@@ -169,7 +169,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "defaultClientScopes": [
         "basic",
         "roles",
@@ -193,7 +193,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "defaultClientScopes": [
         "basic",
         "roles",
@@ -223,7 +223,7 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": true,
-      "fullScopeAllowed": true,
+      "fullScopeAllowed": false,
       "defaultClientScopes": [
         "basic",
         "roles",
@@ -280,6 +280,22 @@
       "enabled": true,
       "serviceAccountClientId": "mail-gateway",
       "realmRoles": [
+        "intake"
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "review-desk",
+      "roles": [
+        "intake",
+        "assistant",
+        "underwriter"
+      ]
+    },
+    {
+      "client": "mail-gateway",
+      "roles": [
         "intake"
       ]
     }

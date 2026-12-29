@@ -92,13 +92,12 @@ public class SubAgents {
         String user = "Fields that are still missing:\n" + open.stream().map(g -> "- " + g.field() + ": " + g.question()).collect(Collectors.joining("\n"))
                 + "\nDocuments: " + docs.stream().map(d -> d.name() + " (" + d.pages().size() + " pages)").collect(Collectors.joining(", "));
         Set<String> wanted = open.stream().map(Gap::field).collect(Collectors.toSet());
-        return model.ask(submission, "investigator", system, user, Located.class, new ReadTools(docs, skill))
-                .map(Located::items).orElse(List.of()).stream().filter(i -> i != null && i.field() != null && i.value() != null && !i.value().isBlank() && wanted.contains(i.field()))
+        return model.ask(submission, "investigator", system, user, LocatedItem[].class, new ReadTools(docs, skill))
+                .map(java.util.Arrays::asList).orElse(List.of()).stream().filter(i -> i != null && i.field() != null && i.value() != null && !i.value().isBlank() && wanted.contains(i.field()))
                 .flatMap(i -> docs.stream().filter(d -> d.name().equals(i.document())).findFirst()
                         .map(d -> new Hit(d.id(), new Candidate(i.field(), i.value(), i.page(), i.quote(), "investigator"))).stream()).toList();
     }
 
-    public record Located(List<LocatedItem> items) {}
     public record LocatedItem(String field, String value, String document, int page, String quote) {}
     public record Hit(UUID docId, Candidate candidate) {}
 
