@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Submission desk</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/desk.css">
+</head>
+<body>
+<header class="bar">
+  <h1>Submission desk</h1>
+  <p id="who"></p>
+  <label id="upload" class="button quiet" hidden>Add an email file<input id="file" type="file" accept=".eml,message/rfc822"></label>
+  <button id="logout" class="quiet" hidden>Log out</button>
+</header>
+<p id="message" role="status" hidden></p>
+<main id="login" hidden>
+  <h2>Every value comes with its proof.</h2>
+  <p>The agent reads broker submissions, finds what is missing and prepares the paperwork. You read the evidence and decide.</p>
+  <a class="button" href="/oauth2/authorization/keycloak">Log in</a>
+</main>
+<main id="desk" hidden>
+  <nav id="queue" aria-label="Submissions"></nav>
+  <section id="work" aria-label="Selected submission"></section>
+  <aside id="reader" aria-label="Source document"></aside>
+</main>
+<script src="/desk.js" defer></script>
+</body>
+</html>

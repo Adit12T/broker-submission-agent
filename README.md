@@ -1,1 +1,96 @@
 # broker-submission-agent
+
+[![CI](https://github.com/Adit12T/broker-submission-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Adit12T/broker-submission-agent/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+This agent reads a messy commercial insurance submission: an email, PDF files and a loss history. It finds what is missing, drafts the email to the broker and prepares the underwriter's file. **A person approves everything that leaves the system.**
+
+![The review desk. A click on a value shows its proof in the source document.](docs/images/desk-evidence.png)
+
+All data is synthetic. The project has no ACORD forms (the standard forms of the insurance industry), no carrier documents and no employer code or data.
+
+## What makes it different
+
+- **No value without proof.** The model must quote the words that show a value. Code then checks the quote against the document. A value without proof is not used.
+- **The agent cannot send.** There is no tool for it, and PostgreSQL refuses an email that has no approval. A trick in a document has nothing to use.
+- **An approval is for one exact text.** If one letter changes, the approval is not valid.
+- **It continues after a crash.** Temporal keeps the state for days or weeks. The crash test kills the service two times and checks that each email is sent once.
+- **It works without a model.** A pattern reader is the free fallback and the baseline that a model must beat.
+- **It publishes its bad numbers too.** See the results below.
+
+## How it uses each technique
+
+| Technique | In this project |
+|---|---|
+| MCP (Model Context Protocol) server | 6 tools, 2 resources and 1 prompt on the stateless 2026-07-28 revision, with OAuth 2.0 scopes. [`SubmissionTools`](src/main/java/io/github/adit12t/submission/mcp/SubmissionTools.java) |
+| Sub-agents | Extractor, investigator (a tool loop with read-only tools), drafter and summarizer. [`SubAgents`](src/main/java/io/github/adit12t/submission/agent/SubAgents.java) |
+| Agent Skill | A portable [`SKILL.md`](skills/submission-triage/SKILL.md) with its checklist, rules and script. The service reads the same files |
+| Evaluation | A generator with known answers, a held-out set, and a suite for [ai-eval](https://github.com/Adit12T/ai-eval) that runs in CI (continuous integration) |
+
+**Stack:** Java 21, Spring Boot 4.2, Spring AI 2.1, Temporal, PostgreSQL, Keycloak.
+
+## Results
+
+<!-- results -->
+
+## Start it
+
+You need Docker, Python 3 and 4 GB of free memory.
+
+1. Get the code: `git clone https://github.com/Adit12T/broker-submission-agent && cd broker-submission-agent`
+2. Make the secrets: `./scripts/init-secrets.sh`
+3. Start the stack: `docker compose up -d --build`
+4. Make the example emails: `pip install -r evals/requirements.txt && python3 evals/generate.py`
+5. Open <http://localhost:8080>. Log in as `underwriter`. The password is `UNDERWRITER_PASSWORD` in the file `.env`.
+6. Click **Add an email file** and select `evals/data/dev/013.eml`.
+
+The Temporal web page is at <http://localhost:8233>.
+
+### Use a model
+
+The default is no model. To use one, change `.env` and run `docker compose up -d` again.
+
+| Provider | Settings in `.env` |
+|---|---|
+| Anthropic | `MODEL_PROVIDER=anthropic`, `ANTHROPIC_API_KEY=...` (optional: `ANTHROPIC_MODEL`) |
+| Ollama (local, free) | `MODEL_PROVIDER=ollama`, `OLLAMA_MODEL=qwen2.5:3b` |
+
+### Connect an AI agent through MCP
+
+- Address: `http://localhost:8080/mcp`. The client must support the MCP revision 2026-07-28.
+- Get a token for the client `triage-agent` with the scope `submissions:read`. Add `drafts:write` to let the agent suggest email text:
+
+```bash
+set -a; . ./.env; set +a
+curl -s http://localhost:8180/realms/submissions/protocol/openid-connect/token \
+  -d grant_type=client_credentials -d client_id=triage-agent \
+  --data-urlencode "client_secret=$AGENT_CLIENT_SECRET" -d "scope=submissions:read drafts:write"
+```
+
+## Test it
+
+```bash
+mvn verify                                        # unit, workflow and output checks; no stack needed
+python3 evals/flow.py                             # the full journey, access rules and MCP server on the running stack
+python3 evals/score.py --split heldout            # the scored set
+aieval run evals/broker-submission.yaml --no-judge   # all of it, with ai-eval
+```
+
+To also run the database tests, set `TEST_DB_URL`, `TEST_DB_USER` and `TEST_DB_PASSWORD` to an empty PostgreSQL database.
+
+## Limits
+
+- It does not quote, bind, decline or price. It has no such function.
+- It does not read scanned PDF files. It asks the broker for a file with text.
+- "Send" writes to an outbox table. No mail server is connected.
+- The evidence check finds made-up values. It does not find a real quote in the wrong field. The person sees the quote and must check it.
+- The author wrote the documents and the rules, so the scores are for these documents only. Real submissions are harder.
+- Login sessions are in memory. Use a shared session store for more than one instance.
+
+## Read more
+
+[Architecture](docs/ARCHITECTURE.md) | [Threat model](docs/THREAT-MODEL.md) | [Demo script](docs/DEMO.md) | [Security](SECURITY.md)
+
+## License
+
+[Apache-2.0](LICENSE)
