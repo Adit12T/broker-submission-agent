@@ -44,10 +44,10 @@ public class ModelClient {
         try {
             var request = chat.prompt().messages(new SystemMessage(system), new UserMessage(user));
             if (tools.length > 0) request = request.tools(tools);
-            var reply = request.call().responseEntity(type, s -> {
-                if (tools.length == 0) s.useProviderStructuredOutput();   // the provider then cannot return broken JSON
-                s.validateSchema();
-            });
+            // Without tools, the provider must follow the JSON schema, so a second try would only repeat a cut answer.
+            var reply = tools.length == 0
+                    ? request.call().responseEntity(new PartialJson<>(type), ChatClient.EntityParamSpec::useProviderStructuredOutput)
+                    : request.call().responseEntity(type, ChatClient.EntityParamSpec::validateSchema);
             record(submission, agent, reply.response(), start, "ok");
             return Optional.ofNullable(reply.entity());
         } catch (RuntimeException e) {
